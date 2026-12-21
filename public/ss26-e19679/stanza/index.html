@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+<meta name="theme-color" content="#163a2e">
+<title>La stanza del Secret Santa</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:#163a2e;color:#f6efe2;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+       display:flex;flex-direction:column;align-items:center;overflow:hidden;-webkit-tap-highlight-color:transparent}
+  .top{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;gap:10px}
+  .top a{color:#d4a53c;text-decoration:none;font-weight:700;font-size:.85rem;white-space:nowrap}
+  .top h1{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;color:#d4a53c;text-align:right}
+  .stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
+  canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;cursor:pointer;
+         box-shadow:0 0 0 4px #2b1c1e,0 0 0 8px #d4a53c,0 18px 40px rgba(0,0,0,.45);border-radius:2px}
+  .hint{padding:10px 14px 16px;font-size:.8rem;opacity:.85;text-align:center}
+  .bubble{position:absolute;z-index:5;width:min(250px,70vw);background:#f6efe2;color:#1e1a17;border:4px solid #2b1c1e;
+          box-shadow:6px 6px 0 #2b1c1e;padding:10px;display:none;transform:translate(-50%,-100%)}
+  .bubble.show{display:block;animation:pop .18s steps(3) both}
+  @keyframes pop{from{transform:translate(-50%,-100%) scale(.6)}to{transform:translate(-50%,-100%) scale(1)}}
+  .bubble img{width:100%;aspect-ratio:1;object-fit:cover;display:block;border:3px solid #2b1c1e;image-rendering:auto}
+  .bubble b{display:block;margin-top:8px;font-size:1rem}
+  .bubble span{display:block;font-size:.75rem;color:#6f655a;margin-top:2px}
+  .bubble i{display:block;font-style:normal;font-size:.68rem;color:#b07d1c;margin-top:6px;text-transform:uppercase;letter-spacing:.1em}
+  .bubble::after{content:"";position:absolute;left:50%;bottom:-14px;margin-left:-8px;border:8px solid transparent;border-top-color:#2b1c1e}
+  .close{position:absolute;top:2px;right:6px;font-weight:700;font-size:1rem;color:#2b1c1e;background:none;border:0;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="../">← Le carte</a>
+  <h1>La stanza del<br>Secret Santa</h1>
+</div>
+<div class="stage" id="stage">
+  <canvas id="c" width="288" height="352" aria-label="La stanza animata con tutto il gruppo in pixel art"></canvas>
+  <div class="bubble" id="bubble" role="dialog" aria-live="polite">
+    <button class="close" id="close" aria-label="Chiudi">×</button>
+    <img id="bImg" alt="">
+    <b id="bName"></b><span id="bLine"></span><i id="bMeme"></i>
+  </div>
+</div>
+<div class="hint">👆 Tocca qualcuno per scoprire chi è</div>
+
+<script>
+(() => {
+const W = 288, H = 352;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+/* ---------- people ---------- */
+// id, name, line, meme, x (feet centre), y (feet), anim
+const P = [
+  ["alessandro","Alessandro","Il leader tuttologo","Il complottista",58,166,"bob"],
+  ["michela","Michela","Ascolta tutto, con pazienza","Hide the Pain",88,167,"bob"],
+  ["francesco","Francesco","Il più calmo del gruppo","Chill Guy",120,160,"chill"],
+  ["antonella","Antonella","Solare e divertente","Happy Happy Happy",146,161,"hop"],
+  ["mariacristina","Mariacristina","Il sarcasmo in persona","Absolute Cinema",182,164,"bob"],
+  ["maria-giovanna","Maria Giovanna","Timida e dolce","La fidanzata delusa",214,190,"bob"],
+  ["giuseppe","Giuseppe","Perso tra moda e profumi","Il fidanzato distratto",254,186,"bob"],
+  ["giuliana","Giuliana","Organizza tutto (e tutti)","La donna che urla al gatto",34,246,"shout"],
+  ["emanuele","Emanuele","Il topino del gruppo","Il gatto a tavola",78,240,"bob"],
+  ["martina","Martina","Più lauree che scarpe","Stonks",226,248,"bob"],
+  ["andrea-cerullo","Andrea Cerullo","L'icona del gruppo","Il brindisi di Gatsby",264,258,"toast"],
+  ["dafne","Dafne","Girl gamer, simpatica e pungente","Disaster Girl",74,330,"fire"],
+  ["ciro","Ciro","Il farmacista","Success Kid",128,338,"walk"],
+  ["andrea-fontanella","Andrea Fontanella","Il montanaro","Gigachad in vetta",196,338,"bob"],
+];
+const people = P.map(([id,name,line,meme,x,y,anim],i)=>({id,name,line,meme,x,y,x0:x,anim,phase:i*0.73,img:new Image(),dx:1,bounce:0}));
+let loaded = 0;
+people.forEach(p=>{ p.img.onload=()=>{loaded++}; p.img.src='sp/'+p.id+'.png'; });
+const giuseppe = people.find(p=>p.id==='giuseppe');
+
+/* ---------- helpers ---------- */
+function r(x,y,w,h,c,g=ctx){g.fillStyle=c;g.fillRect(x|0,y|0,w|0,h|0)}
+function rnd(a,b){return a+Math.random()*(b-a)}
+let seed=7; function srnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+
+/* ---------- static room (drawn once) ---------- */
+const room = document.createElement('canvas'); room.width=W; room.height=H;
+const g = room.getContext('2d');
+(function drawRoom(){
+  // wall
+  r(0,0,W,140,'#e7d3a8',g);
+  for(let x=0;x<W;x+=12){ r(x,0,6,140,'#e0c999',g); }
+  for(let x=3;x<W;x+=12) for(let y=10;y<130;y+=18){ r(x,y,1,1,'#cfb27c',g); r(x+1,y+1,1,1,'#cfb27c',g);}
+  r(0,0,W,6,'#7b4b2a',g); r(0,6,W,2,'#5a341d',g);
+  // skirting
+  r(0,128,W,10,'#f3e7cf',g); r(0,136,W,4,'#b99a6a',g);
+  // floor
+  r(0,140,W,H-140,'#9a6440',g);
+  for(let y=140,i=0;y<H;y+=10+((y-140)/22|0),i++){
+    r(0,y,W,1,'#7d4e30',g);
+    const off=(i%2)*37;
+    for(let x=off;x<W;x+=74){ r(x,y,1,10+((y-140)/22|0),'#7d4e30',g); }
+    for(let x=0;x<W;x+=3){ if(srnd()<.07) r(x,y+3,2,1,'#a8714b',g); }
+  }
+  // rug under table
+  ellipse(g,150,244,62,22,'#8e2b2f'); ellipse(g,150,244,56,18,'#b23b3b'); ellipse(g,150,244,44,13,'#8e2b2f');
+  for(let a=0;a<6.28;a+=.35){ r(150+Math.cos(a)*50,244+Math.sin(a)*16,2,1,'#e8c46a',g); }
+
+  // window with night sky (snow drawn live)
+  r(110,18,68,58,'#5a341d',g); r(113,21,62,52,'#1c2a4a',g); r(143,21,2,52,'#5a341d',g); r(113,46,62,2,'#5a341d',g);
+  r(108,74,72,5,'#f3e7cf',g); r(108,78,72,2,'#b99a6a',g);
+  r(160,26,6,6,'#f4efc9',g); r(161,25,4,8,'#f4efc9',g); r(159,27,8,4,'#f4efc9',g); // moon
+  r(102,16,8,62,'#a8302f',g); r(178,16,8,62,'#a8302f',g); r(104,16,2,62,'#c94a44',g); r(180,16,2,62,'#c94a44',g); // curtains
+  r(98,14,92,3,'#5a341d',g);
+
+  // wardrobe (left)
+  r(6,30,58,112,'#5b3820',g); r(8,32,54,108,'#7a4b2b',g);
+  r(10,34,24,98,'#86552f',g); r(36,34,24,98,'#86552f',g);
+  r(12,36,20,94,'#94603a',g); r(38,36,20,94,'#94603a',g);
+  r(31,78,2,8,'#e3c27a',g); r(37,78,2,8,'#e3c27a',g);
+  r(4,26,62,5,'#5b3820',g); r(8,140,6,3,'#3d2414',g); r(56,140,6,3,'#3d2414',g);
+
+  // big mirror (right, gold frame)
+  r(228,22,52,120,'#8f6a1f',g); r(230,24,48,116,'#d4a53c',g); r(233,27,42,110,'#8f6a1f',g);
+  r(235,29,38,106,'#b9d2d6',g);
+  for(let y=29;y<135;y++){ r(235,y,38,1, y%2? '#b2ccd1':'#bcd5d9',g); }
+  r(226,140,56,4,'#8f6a1f',g);
+
+  // sofa (ochre) + armchairs
+  sofa(g,86,98,116);
+  armchair(g,62,112); armchair(g,202,112);
+
+  // string lights wire
+  for(let x=0;x<W;x+=2){ const y=10+Math.round(Math.sin(x/18)*3+3); r(x,y,2,1,'#2b3b2b',g); }
+})();
+function ellipse(g,cx,cy,rx,ry,c){ g.fillStyle=c; for(let y=-ry;y<=ry;y++){ const w=Math.round(rx*Math.sqrt(1-(y*y)/(ry*ry))); g.fillRect(cx-w,cy+y,w*2,1);} }
+function sofa(g,x,y,w){
+  const D='#9a6b16',M='#d29a2c',L='#e9b94c',S='#b27f1d';
+  r(x,y,w,28,D,g); r(x+2,y+2,w-4,24,M,g); r(x+4,y+4,w-8,6,L,g);           // back
+  r(x-6,y+16,w+12,30,D,g); r(x-4,y+18,w+8,26,S,g);                          // base
+  r(x+6,y+22,(w-12)/2-1,14,M,g); r(x+w/2+1,y+22,(w-12)/2-1,14,M,g);         // cushions
+  r(x+8,y+23,(w-12)/2-5,3,L,g); r(x+w/2+3,y+23,(w-12)/2-5,3,L,g);
+  r(x-8,y+12,12,32,D,g); r(x-6,y+14,8,28,M,g); r(x+w-4,y+12,12,32,D,g); r(x+w-2,y+14,8,28,M,g); // arms
+  r(x-4,y+46,4,4,'#3d2414',g); r(x+w,y+46,4,4,'#3d2414',g);
+}
+function armchair(g,x,y){
+  const D='#9a6b16',M='#d29a2c',L='#e9b94c',S='#b27f1d';
+  r(x,y,26,22,D,g); r(x+2,y+2,22,18,M,g); r(x+4,y+4,18,4,L,g);
+  r(x-3,y+14,32,22,D,g); r(x-1,y+16,28,18,S,g); r(x+4,y+18,18,10,M,g); r(x+5,y+19,16,2,L,g);
+  r(x-5,y+12,7,22,D,g); r(x-4,y+13,5,20,M,g); r(x+24,y+12,7,22,D,g); r(x+25,y+13,5,20,M,g);
+  r(x-3,y+36,3,3,'#3d2414',g); r(x+26,y+36,3,3,'#3d2414',g);
+}
+
+/* ---------- sortable furniture ---------- */
+function drawTable(t){
+  const cx=150, cy=232;
+  // back chair
+  chair(cx-8,cy-34,false);
+  // legs
+  r(cx-3,cy+4,6,20,'#5b3820'); r(cx-14,cy+22,28,4,'#5b3820');
+  ellipse(ctx,cx,cy+2,36,12,'#5b3820'); ellipse(ctx,cx,cy,36,12,'#8b5a33'); ellipse(ctx,cx,cy-1,32,10,'#a06a3d');
+  for(let a=0;a<6.28;a+=.5) r(cx+Math.cos(a)*24,cy+Math.sin(a)*6,3,1,'#b07a48');
+  // presents on table
+  gift(cx-22,cy-12,12,10,'#c33c3c','#f2d16b',t,0);
+  gift(cx-6,cy-16,10,14,'#2f7d55','#f6efe2',t,1);
+  gift(cx+8,cy-10,14,9,'#3d6fb3','#e95f5f',t,2);
+  gift(cx+20,cy-13,8,8,'#e6b43c','#c33c3c',t,3);
+  // side chairs
+  chair(cx-50,cy-12,true); chair(cx+34,cy-12,true,true);
+}
+function chair(x,y,side,flip){
+  const D='#5b3820',M='#8b5a33',L='#a06a3d';
+  if(!side){ r(x,y,16,22,D); r(x+2,y+2,12,4,L); r(x+3,y+8,2,12,M); r(x+7,y+8,2,12,M); r(x+11,y+8,2,12,M); return; }
+  const bx=flip? x+12 : x;
+  r(bx,y-14,4,30,D); r(bx+1,y-13,2,28,L);
+  r(x,y+6,16,4,D); r(x+1,y+6,14,2,L);
+  r(x+1,y+10,3,16,D); r(x+12,y+10,3,16,D);
+}
+function gift(x,y,w,h,c,rb,t,i){
+  const lift = Math.max(0,Math.sin(t*2+i*1.7))>0.97 ? 1:0;
+  y-=lift;
+  r(x,y,w,h,'#2b1c1e'); r(x+1,y+1,w-2,h-2,c); r(x+((w/2)|0)-1,y+1,2,h-2,rb); r(x+1,y+((h/2)|0)-1,w-2,2,rb);
+  r(x+((w/2)|0)-3,y-2,3,2,rb); r(x+((w/2)|0)+1,y-2,3,2,rb);
+}
+function drawTree(t){
+  const x=8,y=262;
+  r(x+16,y+56,8,10,'#5b3820');
+  const greens=['#1f5a36','#2a7444','#36894f'];
+  for(let i=0;i<5;i++){ const w=8+i*7, ty=y+i*11; r(x+20-w/2,ty,w,12,greens[i%2]); r(x+20-w/2+1,ty+1,w-2,2,greens[2]); }
+  r(x+18,y-6,4,4,'#f2d16b'); r(x+19,y-8,2,8,'#f2d16b'); r(x+16,y-5,8,2,'#f2d16b');
+  const cols=['#ff5b5b','#ffd35b','#5bc8ff','#ff9be0','#9bff9b'];
+  for(let i=0;i<16;i++){ const lx=x+20+Math.round(Math.sin(i*2.3)*(4+i*1.6)), ly=y+4+i*3.3; const on=((t*3+i)|0)%3!==0;
+    r(lx,ly,2,2,on?cols[i%5]:'#1f5a36'); }
+  gift(x+2,y+60,10,8,'#3d6fb3','#f6efe2',t,5); gift(x+26,y+61,9,7,'#c33c3c','#f2d16b',t,6);
+}
+
+/* ---------- particles ---------- */
+const parts=[];
+function emit(o){parts.push(Object.assign({life:1,vx:0,vy:0,size:1},o))}
+const snow=Array.from({length:26},()=>({x:rnd(113,175),y:rnd(21,73),v:rnd(6,14)}));
+
+/* ---------- loop ---------- */
+let last=performance.now(), T=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now; T+=dt;
+  ctx.drawImage(room,0,0);
+
+  // snow in window
+  snow.forEach(s=>{ s.y+=s.v*dt; s.x+=Math.sin(T+s.v)*dt*3; if(s.y>72){s.y=21;s.x=rnd(113,175)} if(!(s.x>142&&s.x<146)&&!(s.y>45&&s.y<49)) r(s.x,s.y,1,1,'#ffffff'); });
+  // string lights
+  const lc=['#ff5b5b','#ffd35b','#5bc8ff','#9bff9b','#ff9be0'];
+  for(let x=6,i=0;x<W;x+=14,i++){ const y=10+Math.round(Math.sin(x/18)*3+3); const on=((T*2.2+i*.6)|0)%2===0||i%3===0;
+    r(x,y+1,3,3,on?lc[i%5]:'#4a4a3a'); if(on) r(x+1,y+1,1,1,'#ffffff'); }
+  // mirror shimmer + Giuseppe reflection
+  if(giuseppe.img.complete){
+    ctx.save(); ctx.beginPath(); ctx.rect(235,29,38,106); ctx.clip();
+    ctx.globalAlpha=.55; ctx.translate(254+ (giuseppe.img.width/2|0),0); ctx.scale(-1,1);
+    ctx.drawImage(giuseppe.img,0,120-giuseppe.img.height+Math.round(Math.sin(T*2)*.6));
+    ctx.restore(); ctx.globalAlpha=1;
+  }
+  const sh=((T*40)%220)-60; ctx.save(); ctx.beginPath(); ctx.rect(235,29,38,106); ctx.clip();
+  for(let i=0;i<10;i++) r(235+sh/3+i, 29+i*0+ (sh>0?0:0), 2, 106, 'rgba(255,255,255,.18)'); ctx.restore();
+
+  // update people
+  people.forEach(p=>{
+    p.ox=0; p.oy=0;
+    const ph=T+p.phase;
+    if(p.anim==='bob'||p.anim==='fire'||p.anim==='toast') p.oy = (Math.sin(ph*4)>0.2)?-1:0;
+    if(p.anim==='chill') p.oy = (Math.sin(ph*1.2)>0.6)?-1:0;
+    if(p.anim==='hop'){ const k=(ph*1.3)%1; p.oy = -Math.round(Math.max(0,Math.sin(k*Math.PI))*4);
+      if(Math.random()<dt*2.2) emit({x:p.x+rnd(-8,8),y:p.y-60,vy:-14,vx:rnd(-3,3),c:['#e86aa8','#7a8cf0','#e8a64a','#5cc9a0'][(Math.random()*4)|0],note:true,life:1.6}); }
+    if(p.anim==='shout'){ const burst=(ph%2.2)<0.9; p.ox = burst ? ((ph*28|0)%2?1:-1) : 0;
+      if(burst && Math.random()<dt*6) emit({x:p.x+20,y:p.y-52+rnd(-2,2),vx:22,vy:rnd(-6,6),c:'#2b1c1e',life:.35}); }
+    if(p.anim==='walk'){ p.x += p.dx*8*dt; if(p.x>p.x0+28) p.dx=-1; if(p.x<p.x0-30) p.dx=1; p.oy=(Math.sin(ph*9)>0)?-1:0; }
+    if(p.anim==='toast' && Math.random()<dt*5) emit({x:p.x+rnd(-14,4),y:p.y-72+rnd(-4,6),vy:rnd(4,10),vx:rnd(-4,4),c:['#f2d16b','#e3c27a','#fff3b0'][(Math.random()*3)|0],life:1.2});
+    if(p.anim==='fire' && Math.random()<dt*14) emit({x:p.x-12+rnd(-4,4),y:p.y-38,vy:-rnd(10,22),vx:rnd(-3,3),c:['#ff7a1a','#ffb02e','#ff4a1a','#ffd35b'][(Math.random()*4)|0],life:.6});
+    if(p.bounce>0){ p.bounce-=dt; p.oy-=Math.round(Math.sin((p.bounce/0.5)*Math.PI)*6); }
+  });
+
+  // depth-sorted draw
+  const items=[...people.map(p=>({y:p.y,draw:()=>drawPerson(p)})),{y:252,draw:()=>drawTable(T)},{y:330,draw:()=>drawTree(T)}];
+  items.sort((a,b)=>a.y-b.y).forEach(i=>i.draw());
+
+  // particles
+  for(let i=parts.length-1;i>=0;i--){ const q=parts[i]; q.life-=dt; if(q.life<=0){parts.splice(i,1);continue}
+    q.x+=q.vx*dt; q.y+=q.vy*dt;
+    if(q.note){ r(q.x,q.y,2,2,q.c); r(q.x+1,q.y-4,1,4,q.c); r(q.x+2,q.y-4,1,1,q.c); }
+    else r(q.x,q.y,q.size,q.size,q.c); }
+
+  requestAnimationFrame(frame);
+}
+function drawPerson(p){
+  if(!p.img.complete||!p.img.width) return;
+  const w=p.img.width,h=p.img.height;
+  // shadow
+  ctx.fillStyle='rgba(40,20,10,.28)'; ctx.fillRect(Math.round(p.x-w*0.32),p.y-2,Math.round(w*0.64),3);
+  const flip = p.anim==='walk' && p.dx<0;
+  const dx=Math.round(p.x-w/2+p.ox), dy=Math.round(p.y-h+p.oy);
+  if(flip){ ctx.save(); ctx.translate(dx+w,dy); ctx.scale(-1,1); ctx.drawImage(p.img,0,0); ctx.restore(); }
+  else ctx.drawImage(p.img,dx,dy);
+  p.box=[dx,dy,w,h];
+}
+requestAnimationFrame(frame);
+
+/* ---------- sizing ---------- */
+const stage=document.getElementById('stage');
+function fit(){
+  const sw=stage.clientWidth-24, sh=stage.clientHeight-24;
+  let s=Math.min(sw/W, sh/H); if(s>=2) s=Math.floor(s);
+  cv.style.width=Math.round(W*s)+'px'; cv.style.height=Math.round(H*s)+'px';
+}
+addEventListener('resize',fit); fit();
+
+/* ---------- interaction ---------- */
+const bub=document.getElementById('bubble');
+function hit(ev){
+  const rc=cv.getBoundingClientRect();
+  const x=(ev.clientX-rc.left)*W/rc.width, y=(ev.clientY-rc.top)*H/rc.height;
+  const cand=people.filter(p=>p.box && x>=p.box[0]&&x<p.box[0]+p.box[2]&&y>=p.box[1]&&y<p.box[1]+p.box[3])
+                   .filter(p=>{ const c=document.createElement('canvas'); return true; })
+                   .sort((a,b)=>b.y-a.y);
+  // prefer opaque pixel hit
+  for(const p of cand){ if(opaque(p,x,y)) return p; }
+  return cand[0];
+}
+const alphaCache={};
+function opaque(p,x,y){
+  let d=alphaCache[p.id];
+  if(!d){ const c=document.createElement('canvas'); c.width=p.img.width; c.height=p.img.height; const g2=c.getContext('2d'); g2.drawImage(p.img,0,0); d=alphaCache[p.id]=g2.getImageData(0,0,c.width,c.height); }
+  let lx=Math.floor(x-p.box[0]), ly=Math.floor(y-p.box[1]);
+  if(p.anim==='walk'&&p.dx<0) lx=p.box[2]-1-lx;
+  return d.data[(ly*d.width+lx)*4+3]>0;
+}
+cv.addEventListener('click',ev=>{
+  const p=hit(ev); if(!p){ bub.classList.remove('show'); return; }
+  p.bounce=0.5;
+  document.getElementById('bImg').src='../img/real-'+p.id+'.jpg';
+  document.getElementById('bImg').alt='Foto di '+p.name;
+  document.getElementById('bName').textContent=p.name;
+  document.getElementById('bLine').textContent=p.line;
+  document.getElementById('bMeme').textContent=p.meme;
+  const rc=cv.getBoundingClientRect(), sr=stage.getBoundingClientRect();
+  let bx=rc.left-sr.left+(p.box[0]+p.box[2]/2)*rc.width/W, by=rc.top-sr.top+p.box[1]*rc.height/H-6;
+  const half=Math.min(250,innerWidth*.7)/2+8;
+  bx=Math.max(half,Math.min(sr.width-half,bx));
+  by=Math.max(330,by);
+  bub.style.left=bx+'px'; bub.style.top=by+'px';
+  bub.classList.remove('show'); void bub.offsetWidth; bub.classList.add('show');
+});
+document.getElementById('close').addEventListener('click',e=>{e.stopPropagation();bub.classList.remove('show')});
+})();
+</script>
+</body>
+</html>

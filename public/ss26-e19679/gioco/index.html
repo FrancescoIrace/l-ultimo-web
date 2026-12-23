@@ -126,57 +126,81 @@ const bg = document.createElement('canvas'); bg.width=W; bg.height=H;
   tree(44); tree(96); tree(196);
 })();
 
-/* ---------- audio (chiptune Jingle Bells, pubblico dominio) ---------- */
+/* ---------- audio: Jingle Bells (pubblico dominio) in chiave hard techno ---------- */
 const AUD_KEY = 'ss26-gioco-audio';
 let muted = false; try{ muted = localStorage.getItem(AUD_KEY) === 'off'; }catch(e){}
-let ac = null, master = null, musicOn = false, nextT = 0, step = 0, schedTimer = null;
+let ac = null, master = null, bus = null, musicOn = false, nextT = 0, s16 = 0, schedTimer = null, noiseBuf = null, distCurve = null;
 const mf = m => 440 * Math.pow(2, (m-69)/12);
-const BEAT = 60/150;
+const BEAT = 60/150, S16 = BEAT/4, LOOP16 = 256;
 const A = [[76,1],[76,1],[76,2],[76,1],[76,1],[76,2],[76,1],[79,1],[72,1.5],[74,.5],[76,4],
            [77,1],[77,1],[77,1.5],[77,.5],[77,1],[76,1],[76,1],[76,.5],[76,.5]];
 const MEL = [...A,[76,1],[74,1],[74,1],[76,1],[74,2],[79,2], ...A,[79,1],[79,1],[77,1],[74,1],[72,4]];
 const BASS = [48,48,48,48,53,48,50,43, 48,48,48,48,53,48,43,48];
-const EVENTS = (() => { const ev = []; let t = 0;
-  MEL.forEach(([m,d]) => { ev.push({t, m, d, v:'lead'}); t += d; });
-  BASS.forEach((m,bar) => { ev.push({t:bar*4, m, d:1, v:'bass'}); ev.push({t:bar*4+2, m:m+7, d:1, v:'bass'}); });
-  for(let b=0;b<64;b+=1) ev.push({t:b, m:0, d:.1, v:'tick'});
-  return ev.sort((a,b)=>a.t-b.t); })();
-const LOOP = 64;
+const MELMAP = {}; (() => { let t = 0; MEL.forEach(([m,d]) => { MELMAP[Math.round(t*4)] = [m,d]; t += d; }); })();
 function ensureAudio(){
   if(ac) { if(ac.state === 'suspended') ac.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
-  ac = new AC(); master = ac.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ac.destination);
+  ac = new AC();
+  master = ac.createGain(); master.gain.value = muted ? 0 : .8;
+  const comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 6; comp.ratio.value = 8; comp.attack.value = .003; comp.release.value = .12;
+  bus = ac.createGain(); bus.connect(comp); comp.connect(master); master.connect(ac.destination);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const nd = noiseBuf.getChannelData(0); for(let i=0;i<nd.length;i++) nd[i] = Math.random()*2-1;
+  distCurve = new Float32Array(1025);
+  for(let i=0;i<1025;i++){ const x = i/512-1; distCurve[i] = Math.tanh(x*6); }
 }
+function env(g, t, vol, dur){ g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t+.003); g.gain.exponentialRampToValueAtTime(.0001, t+dur); }
 function tone(freq, t, dur, type, vol, slideTo){
   const o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t); if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t+dur);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t+.01); g.gain.exponentialRampToValueAtTime(.0001, t+dur);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+.02);
+  env(g, t, vol, dur); o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+.02);
 }
-function noise(t, dur, vol){
-  const len = Math.floor(ac.sampleRate*dur), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
-  for(let i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1-i/len);
-  const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
-  f.type='highpass'; f.frequency.value = 6000; g.gain.value = vol;
-  s.buffer = buf; s.connect(f); f.connect(g); g.connect(master); s.start(t);
+function kick(t){
+  const o = ac.createOscillator(), sh = ac.createWaveShaper(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(42, t+.11);
+  sh.curve = distCurve; env(g, t, .9, .34);
+  o.connect(sh); sh.connect(g); g.connect(bus); o.start(t); o.stop(t+.35);
+}
+function rumble(t, midi){
+  const o = ac.createOscillator(), f = ac.createBiquadFilter(), sh = ac.createWaveShaper(), g = ac.createGain();
+  o.type = 'sawtooth'; o.frequency.value = mf(midi);
+  f.type = 'lowpass'; f.frequency.setValueAtTime(420, t); f.frequency.exponentialRampToValueAtTime(120, t+S16); f.Q.value = 4;
+  sh.curve = distCurve; env(g, t, .14, S16*.95);
+  o.connect(f); f.connect(sh); sh.connect(g); g.connect(bus); o.start(t); o.stop(t+S16);
+}
+function hit(t, dur, vol, type, freq, q){
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = noiseBuf; f.type = type; f.frequency.value = freq; if(q) f.Q.value = q;
+  env(g, t, vol, dur); src.connect(f); f.connect(g); g.connect(bus);
+  src.start(t, Math.random()*.5); src.stop(t+dur+.02);
+}
+function clap(t){ [0,.012,.024].forEach((d,i)=>hit(t+d, i<2 ? .02 : .14, .22, 'bandpass', 1600, 1.2)); }
+function lead(t, freq, dur){
+  const f = ac.createBiquadFilter(), sh = ac.createWaveShaper(), g = ac.createGain();
+  f.type = 'lowpass'; f.Q.value = 9;
+  f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(700, t+Math.min(dur, .35));
+  sh.curve = distCurve; env(g, t, .08, Math.max(.12, dur*.85));
+  f.connect(sh); sh.connect(g); g.connect(bus);
+  [-8, 8].forEach(dt => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = dt;
+    o.connect(f); o.start(t); o.stop(t+dur); });
+  const sub = ac.createOscillator(), sg = ac.createGain(); sub.type = 'square'; sub.frequency.value = freq/2;
+  env(sg, t, .025, Math.max(.1, dur*.6)); sub.connect(sg); sg.connect(bus); sub.start(t); sub.stop(t+dur);
 }
 function schedule(){
-  while(nextT < ac.currentTime + .25){
-    const loopStart = nextT, idx = step;
-    const e = EVENTS[idx], tt = loopStart;
-    if(e.v === 'lead'){ tone(mf(e.m), tt, e.d*BEAT*.9, 'square', .045); tone(mf(e.m+12), tt, Math.min(.12, e.d*BEAT*.5), 'triangle', .02); }
-    else if(e.v === 'bass') tone(mf(e.m), tt, BEAT*.8, 'triangle', .09);
-    else noise(tt, .04, .025);
-    step++;
-    const cur = e.t, nxt = step < EVENTS.length ? EVENTS[step].t : LOOP;
-    if(step >= EVENTS.length) step = 0;
-    nextT += (nxt - cur) * BEAT;
+  while(nextT < ac.currentTime + .2){
+    const i = s16, t = nextT, beat = i >> 2, q = i & 3, root = BASS[(beat >> 2) % 16];
+    if(q === 0) kick(t); else rumble(t, root - 12 + (q === 2 ? 12 : 0));
+    if(q === 2) hit(t, .1, .09, 'highpass', 7500); else hit(t, .025, .035, 'highpass', 9000);
+    if(q === 0 && (beat & 1)) clap(t);
+    const mm = MELMAP[i]; if(mm) lead(t, mf(mm[0]), mm[1]*BEAT);
+    s16 = (s16 + 1) % LOOP16; nextT += S16;
   }
 }
 function startMusic(){
   ensureAudio(); if(!ac || musicOn) return;
-  musicOn = true; step = 0; nextT = ac.currentTime + .1;
-  schedTimer = setInterval(schedule, 60); schedule();
+  musicOn = true; s16 = 0; nextT = ac.currentTime + .1;
+  schedTimer = setInterval(schedule, 50); schedule();
 }
 function sfx(kind){
   if(!ac || muted) return; const t = ac.currentTime;
@@ -187,7 +211,7 @@ function sfx(kind){
 }
 function setMuted(v){
   muted = v; try{ localStorage.setItem(AUD_KEY, v ? 'off' : 'on'); }catch(e){}
-  if(master) master.gain.setTargetAtTime(v ? 0 : 1, ac.currentTime, .05);
+  if(master) master.gain.setTargetAtTime(v ? 0 : .8, ac.currentTime, .05);
   muteBtn.textContent = v ? '🔇' : '🔊'; muteBtn.setAttribute('aria-label', v ? 'Attiva audio' : 'Disattiva audio');
 }
 const muteBtn = document.getElementById('mute');

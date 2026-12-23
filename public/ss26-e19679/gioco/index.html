@@ -164,7 +164,7 @@ function end(){
   else if(score < 30) msg = `Bel bottino! ${first} non torna a casa a mani vuote.`;
   else if(score < 45) msg = `${first} è l'elfo dell'anno! 🧝`;
   else msg = `${first} ha svuotato la slitta di Babbo Natale. Leggenda. 🎅`;
-  document.getElementById('eLine').textContent = msg + ` (${caught} regali, ${coalHit} carboni)`;
+  document.getElementById('eLine').textContent = msg + ` (${caught} ${peni() ? 'piselli' : 'regali'}, ${coalHit} carboni)`;
   const eRec = document.getElementById('eRec');
   if(isRec) eRec.textContent = '🏆 Nuovo record!'; else showRec(eRec);
   showRec(document.getElementById('recSel'));
@@ -185,17 +185,31 @@ addEventListener('keyup', e => { keys[e.key]=false; });
 
 /* ---------- spawn ---------- */
 const GIFT_COLS = [['#c33c3c','#f2d16b'],['#2f7d55','#f6efe2'],['#3d6fb3','#e95f5f'],['#8e4bb5','#f2d16b'],['#e6b43c','#c33c3c']];
+const PENI = ['andrea-cerullo','ciro'];
+const peni = () => who && PENI.includes(who.id);
 function spawn(prog){
   const roll = Math.random();
   const coalP = 0.18 + prog*0.14, goldP = 0.08;
   let type = roll < coalP ? 'coal' : roll < coalP + goldP ? 'gold' : 'gift';
   const size = type==='gift' ? (Math.random()<.5?10:12) : type==='gold' ? 10 : 9;
   const base = 55 + prog*75;
-  items.push({ type, x: rnd(6, W-6-size), y: -14, w: size, h: size, vy: (type==='gold'? base*1.35 : base) * rnd(.9,1.15),
+  const ph = (peni() && type !== 'coal') ? 14 : size;
+  items.push({ type, x: rnd(6, W-6-size), y: -16, w: size, h: ph, vy: (type==='gold'? base*1.35 : base) * rnd(.9,1.15),
                wob: rnd(0,6.28), col: GIFT_COLS[(Math.random()*GIFT_COLS.length)|0] });
 }
 
 /* ---------- drawing ---------- */
+function drawPene(x, y, gold, t, wob){
+  const O='#2b1c1e', S = gold ? '#f2c140' : '#f2b89a', D = gold ? '#c9962a' : '#d9937a', G = gold ? '#fff3b0' : '#e57f86';
+  // glans (top)
+  r(x+3,y,4,1,O); r(x+2,y+1,6,3,O); r(x+3,y+1,4,2,G); r(x+4,y+1,1,1,'#ffffff');
+  // shaft
+  r(x+2,y+4,6,6,O); r(x+3,y+3,4,7,S); r(x+6,y+4,1,6,D);
+  // balls
+  r(x,y+9,10,5,O); r(x+1,y+13,3,1,O); r(x+6,y+13,3,1,O);
+  r(x+1,y+10,3,3,S); r(x+6,y+10,3,3,S); r(x+3,y+10,1,2,D); r(x+8,y+11,1,2,D);
+  if(gold && ((t*8 + wob)|0)%3===0){ r(x-2,y-1,1,1,'#ffffff'); r(x+11,y+12,1,1,'#ffffff'); r(x+10,y-2,1,1,'#fff3b0'); }
+}
 function drawItem(it, t){
   const x = Math.round(it.x + Math.sin(t*3 + it.wob)*(it.type==='coal'?0:1)), y = Math.round(it.y), w = it.w, h = it.h;
   if(it.type === 'coal'){
@@ -203,6 +217,7 @@ function drawItem(it, t){
     if(((t*6)|0)%2) r(x+w-3,y+1,1,1,'#ff7a1a');
     return;
   }
+  if(peni()){ drawPene(x, y, it.type==='gold', t, it.wob); return; }
   const [c, rb] = it.type==='gold' ? ['#f2c140','#fff3b0'] : it.col;
   r(x,y,w,h,'#2b1c1e'); r(x+1,y+1,w-2,h-2,c);
   r(x+(w>>1)-1,y+1,2,h-2,rb); r(x+1,y+(h>>1)-1,w-2,2,rb);
@@ -231,7 +246,7 @@ function pixelText(str, x, y, col, scale=1){
 function hud(){
   r(0,0,W,18,'rgba(15,26,51,.7)');
   ctx.font = 'bold 9px ui-monospace,Menlo,monospace'; ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left'; ctx.fillStyle = '#f2d16b'; ctx.fillText('🎁 ' + score, 6, 10);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#f2d16b'; ctx.fillText((peni() ? '🍆 ' : '🎁 ') + score, 6, 10);
   ctx.textAlign = 'right'; ctx.fillStyle = timeLeft < 6 && ((timeLeft*4)|0)%2 ? '#ff6b6b' : '#f6efe2';
   ctx.fillText('⏱ ' + Math.ceil(timeLeft) + 's', W-6, 10);
   const pw = Math.round((W-12) * timeLeft / DURATION); r(6,17,W-12,1,'#2b3b5b'); r(6,17,pw,1,'#d4a53c');

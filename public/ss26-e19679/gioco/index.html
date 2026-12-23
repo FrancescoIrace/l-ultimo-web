@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+<meta name="theme-color" content="#163a2e">
+<title>Acchiappa i regali</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:#163a2e;color:#f6efe2;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+       display:flex;flex-direction:column;align-items:center;overflow:hidden;-webkit-tap-highlight-color:transparent;
+       -webkit-user-select:none;user-select:none;touch-action:none}
+  .top{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;gap:10px}
+  .top a{color:#d4a53c;text-decoration:none;font-weight:700;font-size:.85rem;white-space:nowrap}
+  .top h1{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;color:#d4a53c;text-align:right}
+  .stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
+  .wrap{position:relative}
+  canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;
+         box-shadow:0 0 0 4px #2b1c1e,0 0 0 8px #d4a53c,0 18px 40px rgba(0,0,0,.45);border-radius:2px}
+  .hint{padding:10px 14px 16px;font-size:.8rem;opacity:.85;text-align:center;min-height:2.6em}
+
+  .panel{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+         background:rgba(14,30,40,.82);padding:14px;text-align:center;gap:10px}
+  .panel.show{display:flex;animation:pop .2s steps(3) both}
+  @keyframes pop{from{opacity:0}to{opacity:1}}
+  .panel h2{font-size:1rem;letter-spacing:.14em;text-transform:uppercase;color:#d4a53c}
+  .panel p{font-size:.78rem;line-height:1.5;opacity:.9}
+  .pick{touch-action:pan-y;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;max-height:68%;overflow:auto;padding:2px}
+  .pick button{background:#f6efe2;border:3px solid #2b1c1e;box-shadow:3px 3px 0 #2b1c1e;padding:4px 2px 3px;cursor:pointer;
+               font:700 .58rem ui-monospace,monospace;color:#1e1a17;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .pick button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #2b1c1e}
+  .pick img{height:44px;image-rendering:pixelated;image-rendering:crisp-edges}
+  .pick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .btn{background:#d4a53c;color:#1e1a17;border:3px solid #2b1c1e;box-shadow:4px 4px 0 #2b1c1e;padding:9px 16px;
+       font:700 .85rem ui-monospace,monospace;cursor:pointer;text-decoration:none}
+  .btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #2b1c1e}
+  .btn.ghost{background:#f6efe2}
+  .big{font-size:2.6rem;color:#f2d16b;line-height:1;text-shadow:3px 3px 0 #2b1c1e}
+  .legend{display:flex;gap:12px;justify-content:center;font-size:.72rem;flex-wrap:wrap}
+  .legend b{color:#f2d16b}
+  .rec{font-size:.75rem;color:#d4a53c}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="../">← Le carte</a>
+  <h1>Acchiappa<br>i regali</h1>
+</div>
+<div class="stage" id="stage">
+  <div class="wrap" id="wrap">
+    <canvas id="c" width="216" height="352" aria-label="Minigioco: raccogli i regali che cadono"></canvas>
+
+    <div class="panel show" id="pSelect">
+      <h2>Scegli chi gioca</h2>
+      <div class="pick" id="pick"></div>
+      <div class="legend"><span>🎁 <b>+1</b></span><span>✨ dorato <b>+3</b></span><span>⚫ carbone <b>−2</b></span></div>
+      <p class="rec" id="recSel"></p>
+    </div>
+
+    <div class="panel" id="pEnd">
+      <h2>Tempo scaduto!</h2>
+      <div class="big" id="eScore">0</div>
+      <p id="eLine"></p>
+      <p class="rec" id="eRec"></p>
+      <div class="row">
+        <button class="btn" id="again">Gioca ancora</button>
+        <button class="btn ghost" id="change">Cambia</button>
+      </div>
+      <a class="btn ghost" href="../stanza/">Torna nella stanza 🎄</a>
+    </div>
+  </div>
+</div>
+<div class="hint" id="hint">Trascina il dito (o usa ← →) per muoverti</div>
+
+<script>
+(() => {
+const W = 216, H = 352, GROUND = 322, DURATION = 30;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+const PEOPLE = [
+  ["alessandro","Alessandro"],["michela","Michela"],["francesco","Francesco"],["antonella","Antonella"],
+  ["mariacristina","Mariacristina"],["maria-giovanna","Maria Giovanna"],["giuseppe","Giuseppe"],["giuliana","Giuliana"],
+  ["emanuele","Emanuele"],["martina","Martina"],["andrea-cerullo","Andrea Cerullo"],["dafne","Dafne"],
+  ["ciro","Ciro"],["andrea-fontanella","Andrea Fontanella"]
+];
+const imgs = {};
+PEOPLE.forEach(([id]) => { const i = new Image(); i.src = '../stanza/sp/' + id + '.png'; imgs[id] = i; });
+
+/* ---------- helpers ---------- */
+function r(x,y,w,h,c,g=ctx){ g.fillStyle=c; g.fillRect(x|0,y|0,w|0,h|0); }
+function rnd(a,b){ return a+Math.random()*(b-a); }
+const LS = 'ss26-gioco-record';
+function getRec(){ try{ return JSON.parse(localStorage.getItem(LS)) || null; }catch(e){ return null; } }
+function setRec(v){ try{ localStorage.setItem(LS, JSON.stringify(v)); }catch(e){} }
+
+/* ---------- static background ---------- */
+const bg = document.createElement('canvas'); bg.width=W; bg.height=H;
+(function(){
+  const g = bg.getContext('2d');
+  const sky = ['#0f1a33','#13213f','#182a4b','#1c3157','#213862'];
+  for(let i=0;i<sky.length;i++) r(0,i*(H/sky.length),W,H/sky.length+1,sky[i],g);
+  let s=11; const sr=()=>{ s=(s*16807)%2147483647; return s/2147483647; };
+  for(let i=0;i<60;i++) r(sr()*W, sr()*220, 1, 1, sr()<.3?'#fff7c9':'#9fb3d9', g);
+  // moon
+  r(166,30,14,14,'#f4efc9',g); r(164,32,18,10,'#f4efc9',g); r(168,28,10,18,'#f4efc9',g); r(172,32,4,4,'#e2dcae',g);
+  // far hills
+  g.fillStyle='#1a2c4c'; for(let x=0;x<W;x++){ const y=258+Math.sin(x/23)*8+Math.sin(x/9)*2; g.fillRect(x,y,1,H-y); }
+  // houses
+  const house=(x,w,h,c)=>{ const y=GROUND-h; r(x,y,w,h,c,g); r(x-2,y-2,w+4,3,'#e9f1f7',g);
+    for(let k=0;k<w/2;k++) r(x+k,y-k*0.6-2,w-2*k,1,'#2b1c1e',g);
+    for(let k=0;k<w/2;k++) r(x+k,y-k*0.6-3,w-2*k,1,k%3?'#e9f1f7':'#d6e2ec',g);
+    r(x+4,y+6,5,5,'#f2c75b',g); r(x+w-9,y+6,5,5,'#f2c75b',g); };
+  house(8,34,34,'#5a341d'); house(58,28,26,'#7a2c2c'); house(150,40,38,'#3d4f2e'); house(110,24,22,'#5a341d');
+  // snowy ground
+  r(0,GROUND,W,H-GROUND,'#e9f1f7',g); r(0,GROUND,W,2,'#ffffff',g);
+  for(let x=0;x<W;x+=3) if(sr()<.4) r(x,GROUND+4+sr()*24,2,1,'#c9d8e6',g);
+  // trees
+  const tree=(x)=>{ r(x+5,GROUND-6,3,6,'#3d2414',g);
+    for(let i=0;i<3;i++){ const w=6+i*4; r(x+6-w/2,GROUND-28+i*7,w,8,i%2?'#2a7444':'#1f5a36',g); r(x+6-w/2,GROUND-28+i*7,w,1,'#e9f1f7',g); } };
+  tree(44); tree(96); tree(196);
+})();
+
+/* ---------- game state ---------- */
+let who = null, state = 'select'; // select | count | play | end
+let px = W/2, pv = 0, targetX = null, face = 1;
+let score = 0, timeLeft = DURATION, countT = 0, spawnT = 0, shake = 0, flash = 0;
+let items = [], parts = [], texts = [], keys = {};
+let caught = 0, coalHit = 0;
+const snow = Array.from({length:40}, () => ({x:rnd(0,W), y:rnd(0,H), v:rnd(8,22), s:Math.random()<.2?2:1}));
+
+/* ---------- panels ---------- */
+const pSel = document.getElementById('pSelect'), pEnd = document.getElementById('pEnd'), hint = document.getElementById('hint');
+const pick = document.getElementById('pick');
+const short = n => { const w = n.split(' '); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : n; };
+PEOPLE.forEach(([id,name]) => {
+  const b = document.createElement('button'); b.type='button';
+  b.innerHTML = `<img src="../stanza/sp/${id}.png" alt=""><span>${short(name)}</span>`;
+  b.setAttribute('aria-label', 'Gioca con ' + name);
+  b.addEventListener('click', () => { who = {id, name}; start(); });
+  pick.appendChild(b);
+});
+function showRec(el){ const rec = getRec(); el.textContent = rec ? `🏆 Record: ${rec.score} (${rec.name})` : ''; }
+showRec(document.getElementById('recSel'));
+
+function start(){
+  pSel.classList.remove('show'); pEnd.classList.remove('show');
+  score = 0; timeLeft = DURATION; items = []; parts = []; texts = []; caught = 0; coalHit = 0;
+  px = W/2; pv = 0; targetX = null; spawnT = 0; countT = 3; state = 'count';
+  hint.textContent = 'Trascina il dito (o usa ← →) per muoverti';
+}
+function end(){
+  state = 'end';
+  const rec = getRec(); let isRec = false;
+  if(!rec || score > rec.score){ setRec({score, name: who.name}); isRec = score > 0; }
+  document.getElementById('eScore').textContent = score;
+  const first = who.name.split(' ')[0];
+  let msg;
+  if(score <= 0) msg = `${first} ha raccolto solo carbone. Quest'anno niente regali.`;
+  else if(score < 15) msg = `${first} ci ha provato. Babbo Natale ha visto di meglio.`;
+  else if(score < 30) msg = `Bel bottino! ${first} non torna a casa a mani vuote.`;
+  else if(score < 45) msg = `${first} è l'elfo dell'anno! 🧝`;
+  else msg = `${first} ha svuotato la slitta di Babbo Natale. Leggenda. 🎅`;
+  document.getElementById('eLine').textContent = msg + ` (${caught} regali, ${coalHit} carboni)`;
+  const eRec = document.getElementById('eRec');
+  if(isRec) eRec.textContent = '🏆 Nuovo record!'; else showRec(eRec);
+  showRec(document.getElementById('recSel'));
+  setTimeout(() => pEnd.classList.add('show'), 450);
+  hint.textContent = 'Il record resta salvato su questo telefono';
+}
+document.getElementById('again').addEventListener('click', start);
+document.getElementById('change').addEventListener('click', () => { pEnd.classList.remove('show'); pSel.classList.add('show'); state = 'select'; });
+
+/* ---------- input ---------- */
+function toX(ev){ const rc = cv.getBoundingClientRect(); return (ev.clientX - rc.left) * W / rc.width; }
+let dragging = false;
+cv.addEventListener('pointerdown', ev => { dragging = true; targetX = toX(ev); cv.setPointerCapture(ev.pointerId); });
+cv.addEventListener('pointermove', ev => { if(dragging) targetX = toX(ev); });
+['pointerup','pointercancel'].forEach(e => cv.addEventListener(e, () => { dragging = false; targetX = null; }));
+addEventListener('keydown', e => { if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ keys[e.key]=true; e.preventDefault(); } });
+addEventListener('keyup', e => { keys[e.key]=false; });
+
+/* ---------- spawn ---------- */
+const GIFT_COLS = [['#c33c3c','#f2d16b'],['#2f7d55','#f6efe2'],['#3d6fb3','#e95f5f'],['#8e4bb5','#f2d16b'],['#e6b43c','#c33c3c']];
+function spawn(prog){
+  const roll = Math.random();
+  const coalP = 0.18 + prog*0.14, goldP = 0.08;
+  let type = roll < coalP ? 'coal' : roll < coalP + goldP ? 'gold' : 'gift';
+  const size = type==='gift' ? (Math.random()<.5?10:12) : type==='gold' ? 10 : 9;
+  const base = 55 + prog*75;
+  items.push({ type, x: rnd(6, W-6-size), y: -14, w: size, h: size, vy: (type==='gold'? base*1.35 : base) * rnd(.9,1.15),
+               wob: rnd(0,6.28), col: GIFT_COLS[(Math.random()*GIFT_COLS.length)|0] });
+}
+
+/* ---------- drawing ---------- */
+function drawItem(it, t){
+  const x = Math.round(it.x + Math.sin(t*3 + it.wob)*(it.type==='coal'?0:1)), y = Math.round(it.y), w = it.w, h = it.h;
+  if(it.type === 'coal'){
+    r(x+1,y,w-2,h,'#1a1614'); r(x,y+1,w,h-2,'#1a1614'); r(x+2,y+2,3,2,'#4a4440'); r(x+w-4,y+h-3,2,1,'#3a3430');
+    if(((t*6)|0)%2) r(x+w-3,y+1,1,1,'#ff7a1a');
+    return;
+  }
+  const [c, rb] = it.type==='gold' ? ['#f2c140','#fff3b0'] : it.col;
+  r(x,y,w,h,'#2b1c1e'); r(x+1,y+1,w-2,h-2,c);
+  r(x+(w>>1)-1,y+1,2,h-2,rb); r(x+1,y+(h>>1)-1,w-2,2,rb);
+  r(x+(w>>1)-3,y-2,3,2,rb); r(x+(w>>1)+1,y-2,3,2,rb);
+  if(it.type==='gold' && ((t*8 + it.wob)|0)%3===0){ r(x-2,y-2,1,1,'#ffffff'); r(x+w+1,y+h,1,1,'#ffffff'); r(x+w,y-3,1,1,'#fff3b0'); }
+}
+function drawPlayer(t){
+  const img = imgs[who.id]; if(!img.complete || !img.width) return;
+  const w = img.width, h = img.height;
+  const moving = Math.abs(pv) > 8;
+  const oy = moving ? ((Math.sin(t*16)>0)?-1:0) : ((Math.sin(t*3)>.6)?-1:0);
+  ctx.fillStyle = 'rgba(30,50,80,.25)'; ctx.fillRect(Math.round(px-w*.32), GROUND-2, Math.round(w*.64), 3);
+  const dx = Math.round(px - w/2), dy = GROUND - h + oy;
+  if(flash > 0 && ((flash*20)|0)%2) ctx.globalAlpha = .35;
+  if(face < 0){ ctx.save(); ctx.translate(dx+w, dy); ctx.scale(-1,1); ctx.drawImage(img,0,0); ctx.restore(); }
+  else ctx.drawImage(img, dx, dy);
+  ctx.globalAlpha = 1;
+  // sack held above head
+  const sx = Math.round(px) - 9, sy = dy - 9;
+  r(sx,sy+2,18,8,'#2b1c1e'); r(sx+1,sy+3,16,6,'#a8302f'); r(sx+2,sy+3,14,1,'#c94a44'); r(sx,sy,18,3,'#f6efe2');
+}
+function pixelText(str, x, y, col, scale=1){
+  ctx.font = `bold ${8*scale}px ui-monospace,Menlo,monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#2b1c1e'; ctx.fillText(str, x+1, y+1); ctx.fillStyle = col; ctx.fillText(str, x, y);
+}
+function hud(){
+  r(0,0,W,18,'rgba(15,26,51,.7)');
+  ctx.font = 'bold 9px ui-monospace,Menlo,monospace'; ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left'; ctx.fillStyle = '#f2d16b'; ctx.fillText('🎁 ' + score, 6, 10);
+  ctx.textAlign = 'right'; ctx.fillStyle = timeLeft < 6 && ((timeLeft*4)|0)%2 ? '#ff6b6b' : '#f6efe2';
+  ctx.fillText('⏱ ' + Math.ceil(timeLeft) + 's', W-6, 10);
+  const pw = Math.round((W-12) * timeLeft / DURATION); r(6,17,W-12,1,'#2b3b5b'); r(6,17,pw,1,'#d4a53c');
+}
+
+/* ---------- loop ---------- */
+let last = performance.now(), T = 0;
+function frame(now){
+  const dt = Math.min(.05, (now-last)/1000); last = now; T += dt;
+
+  // update
+  if(state === 'count'){ countT -= dt; if(countT <= 0){ state = 'play'; } }
+  if(state === 'play' || state === 'count'){
+    let dir = (keys.ArrowRight?1:0) - (keys.ArrowLeft?1:0);
+    if(targetX !== null){ const d = targetX - px; pv = Math.max(-260, Math.min(260, d*14)); }
+    else if(dir) pv = dir*170; else pv *= Math.pow(.0005, dt);
+    px = Math.max(10, Math.min(W-10, px + pv*dt));
+    if(pv > 10) face = 1; else if(pv < -10) face = -1;
+  }
+  if(state === 'play'){
+    timeLeft -= dt;
+    const prog = 1 - Math.max(0, timeLeft)/DURATION;
+    spawnT -= dt;
+    if(spawnT <= 0){ spawn(prog); spawnT = Math.max(.28, .75 - prog*.45) * rnd(.7,1.2); }
+    if(timeLeft <= 0){ timeLeft = 0; end(); }
+  }
+  if(state === 'play' || state === 'end'){
+    const img = who && imgs[who.id];
+    const ph = img && img.height ? img.height : 60;
+    const catchY = GROUND - ph - 9, half = 13;
+    for(let i = items.length-1; i >= 0; i--){
+      const it = items[i]; it.y += it.vy*dt;
+      const cx = it.x + it.w/2;
+      if(state === 'play' && it.y + it.h >= catchY && it.y <= catchY + 12 && Math.abs(cx - px) < half + it.w/2){
+        items.splice(i,1);
+        if(it.type === 'coal'){
+          score = Math.max(0, score-2); coalHit++; shake = .25; flash = .5;
+          texts.push({x:cx, y:catchY-4, s:'−2', c:'#ff6b6b', life:.8});
+          for(let k=0;k<10;k++) parts.push({x:cx,y:catchY,vx:rnd(-40,40),vy:rnd(-50,-10),c:'#3a3430',life:.5});
+          if(navigator.vibrate) navigator.vibrate(60);
+        } else {
+          const v = it.type==='gold' ? 3 : 1; score += v; caught++;
+          texts.push({x:cx, y:catchY-4, s:'+'+v, c: v>1?'#fff3b0':'#f2d16b', life:.8});
+          const cs = it.type==='gold' ? ['#f2c140','#fff3b0','#ffffff'] : [it.col[0], it.col[1], '#ffffff'];
+          for(let k=0;k<(v>1?16:8);k++) parts.push({x:cx,y:catchY,vx:rnd(-50,50),vy:rnd(-70,-20),c:cs[k%3],life:.6});
+        }
+        continue;
+      }
+      if(it.y > GROUND - 4){
+        items.splice(i,1);
+        if(it.type !== 'coal') for(let k=0;k<5;k++) parts.push({x:cx,y:GROUND-2,vx:rnd(-25,25),vy:rnd(-30,-8),c:'#ffffff',life:.4});
+      }
+    }
+  }
+  shake = Math.max(0, shake-dt); flash = Math.max(0, flash-dt);
+
+  // draw
+  ctx.save();
+  if(shake > 0) ctx.translate(Math.round(rnd(-2,2)), Math.round(rnd(-2,2)));
+  ctx.drawImage(bg, 0, 0);
+  snow.forEach(s => { s.y += s.v*dt; s.x += Math.sin(T + s.v)*dt*6; if(s.y > H){ s.y = -2; s.x = rnd(0,W); } r(s.x, s.y, s.s, s.s, '#ffffff'); });
+  items.forEach(it => drawItem(it, T));
+  if(who) drawPlayer(T);
+  for(let i = parts.length-1; i >= 0; i--){ const q = parts[i]; q.life -= dt; if(q.life <= 0){ parts.splice(i,1); continue; }
+    q.vy += 160*dt; q.x += q.vx*dt; q.y += q.vy*dt; r(q.x, q.y, 2, 2, q.c); }
+  for(let i = texts.length-1; i >= 0; i--){ const q = texts[i]; q.life -= dt; if(q.life <= 0){ texts.splice(i,1); continue; }
+    q.y -= 24*dt; pixelText(q.s, q.x, q.y, q.c); }
+  ctx.restore();
+  if(state === 'count' || state === 'play' || state === 'end') hud();
+  if(state === 'count'){ const n = Math.ceil(countT); pixelText(n > 0 ? String(n) : 'Via!', W/2, H/2 - 40, '#f2d16b', 4); }
+  if(state === 'count' && countT > 2.3) pixelText(who.name.split(' ')[0] + ', acchiappa i regali!', W/2, H/2 - 4, '#f6efe2');
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// pause when the tab is hidden
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+/* ---------- sizing ---------- */
+const stage = document.getElementById('stage');
+function fit(){
+  const sw = stage.clientWidth - 24, sh = stage.clientHeight - 24;
+  let s = Math.min(sw/W, sh/H); if(s >= 2) s = Math.floor(s);
+  cv.style.width = Math.round(W*s) + 'px'; cv.style.height = Math.round(H*s) + 'px';
+}
+addEventListener('resize', fit); fit();
+})();
+</script>
+</body>
+</html>

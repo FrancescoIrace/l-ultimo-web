@@ -41,7 +41,7 @@
   @keyframes wiggle{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(0)}}
 
   main{max-width:1100px;margin:0 auto;padding:28px 16px 40px}
-  .toolbar{display:flex;justify-content:center;gap:10px;margin-bottom:22px}
+  .toolbar{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:22px}
   .btn{text-decoration:none;display:inline-flex;align-items:center;font:600 .85rem Montserrat,sans-serif;border:2px solid var(--green);background:transparent;color:var(--green);
        padding:10px 18px;border-radius:999px;cursor:pointer;transition:.2s}
   .btn:hover,.btn:focus-visible{background:var(--green);color:var(--cream);outline:none}
@@ -74,6 +74,7 @@
   footer blockquote{font-family:"Playfair Display",serif;font-size:clamp(1.4rem,5vw,2.2rem);line-height:1.2;max-width:22ch;margin:0 auto}
   footer .room{margin-top:22px;border-color:var(--gold);color:var(--gold)}
   footer .room:hover{background:var(--gold);color:var(--green)}
+  footer .room + .room{margin-left:8px}
   footer p{margin-top:16px;color:var(--gold);font-weight:600;letter-spacing:.18em;text-transform:uppercase;font-size:.75rem}
   @media (prefers-reduced-motion:reduce){.inner{transition:none}.card{animation:none;opacity:1;transform:none}.hint span{animation:none}}
 </style>
@@ -90,6 +91,7 @@
   <div class="toolbar">
     <button class="btn" id="flipAll" type="button">Mostra tutti</button>
     <a class="btn" href="stanza/">Entra nella stanza 🎄</a>
+    <a class="btn" href="gioco/">Gioca 🎁</a>
   </div>
   <section class="grid" id="grid" aria-label="Le carte del gruppo"></section>
 </main>
@@ -97,6 +99,7 @@
 <footer>
   <blockquote>Possono cambiarci la faccia, non chi siamo insieme.</blockquote>
   <a class="btn room" href="stanza/">Entra nella stanza 🎄</a>
+  <a class="btn room" href="gioco/">Acchiappa i regali 🎁</a>
   <p>Buon Natale · 2026</p>
 </footer>
 
@@ -108,8 +111,8 @@
     ["maria-giovanna","Maria Giovanna","La più paziente del gruppo","La più paziente del gruppo"],
     ["alessandro","Alessandro","Il cattivone","Il cattivone del gruppo"],
     ["michela","Michela","Sopporta Alessandro","Sopporta Alessandro"],
-    ["andrea-cerullo","andrea-cerullo","From Finland with love","From Finland with love"],
-    ["andrea-fontanella","andrea-fontanella","Se la fa con i comunisti","Se la fa con i comunisti"],
+    ["andrea-cerullo","Andrea Cerullo","From Finland with love","From Finland with love"],
+    ["andrea-fontanella","Andrea Fontanella","Se la fa con i comunisti","Se la fa con i comunisti"],
     ["ciro","Ciro","O Ghe","O Ghe"],
     ["dafne","Dafne","Disaster Girl","Gaymer"],
     ["mariacristina","Mariacristina","La Palermitana","La Palermitana"],

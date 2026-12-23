@@ -43,7 +43,7 @@
     <b id="bName"></b><span id="bLine"></span><i id="bMeme"></i>
   </div>
 </div>
-<div class="hint">👆 Tocca qualcuno per scoprire chi è</div>
+<div class="hint">👆 Tocca qualcuno per scoprire chi è · <a href="../gioco/" style="color:#d4a53c;font-weight:700">Gioca 🎁</a></div>
 
 <script>
 (() => {
@@ -54,20 +54,20 @@ ctx.imageSmoothingEnabled = false;
 /* ---------- people ---------- */
 // id, name, line, meme, x (feet centre), y (feet), anim
 const P = [
-  ["alessandro","Alessandro","Il leader tuttologo","Il complottista",58,166,"bob"],
-  ["michela","Michela","Ascolta tutto, con pazienza","Hide the Pain",88,167,"bob"],
-  ["francesco","Francesco","Il più calmo del gruppo","Chill Guy",120,160,"chill"],
-  ["antonella","Antonella","Solare e divertente","Happy Happy Happy",146,161,"hop"],
-  ["mariacristina","Mariacristina","Il sarcasmo in persona","Absolute Cinema",182,164,"bob"],
-  ["maria-giovanna","Maria Giovanna","Timida e dolce","La fidanzata delusa",214,190,"bob"],
-  ["giuseppe","Giuseppe","Perso tra moda e profumi","Il fidanzato distratto",254,186,"bob"],
-  ["giuliana","Giuliana","Organizza tutto (e tutti)","La donna che urla al gatto",34,246,"shout"],
-  ["emanuele","Emanuele","Il topino del gruppo","Il gatto a tavola",78,240,"bob"],
-  ["martina","Martina","Più lauree che scarpe","Stonks",226,248,"bob"],
-  ["andrea-cerullo","Andrea Cerullo","L'icona del gruppo","Il brindisi di Gatsby",264,258,"toast"],
-  ["dafne","Dafne","Girl gamer, simpatica e pungente","Disaster Girl",74,330,"fire"],
-  ["ciro","Ciro","Il farmacista","Success Kid",128,338,"walk"],
-  ["andrea-fontanella","Andrea Fontanella","Il montanaro","Gigachad in vetta",196,338,"bob"],
+  ["alessandro","Alessandro","Il cattivone del gruppo","Il cattivone",58,166,"bob"],
+  ["michela","Michela","Sopporta Alessandro","Sopporta Alessandro",88,167,"bob"],
+  ["francesco","Francesco","Jingles's bell jingle's bell jingle's all the way","Chill Guy",120,160,"chill"],
+  ["antonella","Antonella","A pazz","A pazz",146,161,"hop"],
+  ["mariacristina","Mariacristina","La Palermitana","La Palermitana",182,164,"bob"],
+  ["maria-giovanna","Maria Giovanna","La più paziente del gruppo","La più paziente del gruppo",214,190,"bob"],
+  ["giuseppe","Giuseppe","Il più simpatico del gruppo","Shady",254,186,"bob"],
+  ["giuliana","Giuliana","La più esaurita del gruppo","La donna che urla al topo",34,246,"shout"],
+  ["emanuele","Emanuele","Il topino del gruppo, causa interferenze","Il gatto a tavola",78,240,"bob"],
+  ["martina","Martina","Che fine ha fatto?","Stonks",226,248,"bob"],
+  ["andrea-cerullo","Andrea Cerullo","From Finland with love","From Finland with love",264,258,"toast"],
+  ["dafne","Dafne","Gaymer","Disaster Girl",74,330,"fire"],
+  ["ciro","Ciro","O Ghe","O Ghe",128,338,"walk"],
+  ["andrea-fontanella","Andrea Fontanella","Se la fa con i comunisti","Se la fa con i comunisti",196,338,"bob"],
 ];
 const people = P.map(([id,name,line,meme,x,y,anim],i)=>({id,name,line,meme,x,y,x0:x,anim,phase:i*0.73,img:new Image(),dx:1,bounce:0}));
 let loaded = 0;
@@ -294,7 +294,7 @@ cv.addEventListener('click',ev=>{
   document.getElementById('bImg').alt='Foto di '+p.name;
   document.getElementById('bName').textContent=p.name;
   document.getElementById('bLine').textContent=p.line;
-  document.getElementById('bMeme').textContent=p.meme;
+  document.getElementById('bMeme').textContent=(p.meme===p.line?'':p.meme);
   const rc=cv.getBoundingClientRect(), sr=stage.getBoundingClientRect();
   let bx=rc.left-sr.left+(p.box[0]+p.box[2]/2)*rc.width/W, by=rc.top-sr.top+p.box[1]*rc.height/H-6;
   const half=Math.min(250,innerWidth*.7)/2+8;

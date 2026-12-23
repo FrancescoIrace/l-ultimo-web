@@ -8,16 +8,19 @@
 <title>La stanza del Secret Santa</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%}
-  body{background:#163a2e;color:#f6efe2;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  html,body{height:100%;overscroll-behavior:none}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  button,a{touch-action:manipulation}
+  body{height:100vh;height:100dvh;-webkit-touch-callout:none;background:#163a2e;color:#f6efe2;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
        display:flex;flex-direction:column;align-items:center;overflow:hidden;-webkit-tap-highlight-color:transparent}
-  .top{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;gap:10px}
+  .top{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+       padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left))}
   .top a{color:#d4a53c;text-decoration:none;font-weight:700;font-size:.85rem;white-space:nowrap}
   .top h1{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;color:#d4a53c;text-align:right}
   .stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
   canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;cursor:pointer;
          box-shadow:0 0 0 4px #2b1c1e,0 0 0 8px #d4a53c,0 18px 40px rgba(0,0,0,.45);border-radius:2px}
-  .hint{padding:10px 14px 16px;font-size:.8rem;opacity:.85;text-align:center}
+  .hint{padding:10px 14px max(16px,env(safe-area-inset-bottom));font-size:.8rem;opacity:.85;text-align:center}
   .bubble{position:absolute;z-index:5;width:min(250px,70vw);background:#f6efe2;color:#1e1a17;border:4px solid #2b1c1e;
           box-shadow:6px 6px 0 #2b1c1e;padding:10px;display:none;transform:translate(-50%,-100%)}
   .bubble.show{display:block;animation:pop .18s steps(3) both}
@@ -265,7 +268,9 @@ function fit(){
   let s=Math.min(sw/W, sh/H); if(s>=2) s=Math.floor(s);
   cv.style.width=Math.round(W*s)+'px'; cv.style.height=Math.round(H*s)+'px';
 }
-addEventListener('resize',fit); fit();
+addEventListener('resize',fit); addEventListener('orientationchange',()=>setTimeout(fit,250));
+if(window.visualViewport) visualViewport.addEventListener('resize',fit);
+fit();
 
 /* ---------- interaction ---------- */
 const bub=document.getElementById('bubble');

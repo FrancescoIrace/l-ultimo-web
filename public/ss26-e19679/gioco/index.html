@@ -8,40 +8,49 @@
 <title>Acchiappa i regali</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%}
-  body{background:#163a2e;color:#f6efe2;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  html,body{height:100%;overscroll-behavior:none}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{height:100vh;height:100dvh;-webkit-touch-callout:none;background:#163a2e;color:#f6efe2;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
        display:flex;flex-direction:column;align-items:center;overflow:hidden;-webkit-tap-highlight-color:transparent;
        -webkit-user-select:none;user-select:none;touch-action:none}
-  .top{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;gap:10px}
+  .top{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+       padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left))}
+  button,a{touch-action:manipulation}
+  img{-webkit-user-drag:none;user-select:none}
   .top a{color:#d4a53c;text-decoration:none;font-weight:700;font-size:.85rem;white-space:nowrap}
-  .mute{background:none;border:2px solid #d4a53c;border-radius:999px;width:34px;height:34px;font-size:1rem;cursor:pointer;line-height:1}
+  .mute{background:none;border:2px solid #d4a53c;border-radius:999px;width:40px;height:40px;font-size:1.05rem;cursor:pointer;line-height:1;color:inherit;flex:none}
   .top h1{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;color:#d4a53c;text-align:right}
   .stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
-  .wrap{position:relative}
+  .wrap{position:relative;--u:2px}
   canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;
          box-shadow:0 0 0 4px #2b1c1e,0 0 0 8px #d4a53c,0 18px 40px rgba(0,0,0,.45);border-radius:2px}
-  .hint{padding:10px 14px 16px;font-size:.8rem;opacity:.85;text-align:center;min-height:2.6em}
+  .hint{padding:8px 14px max(14px,env(safe-area-inset-bottom));font-size:.8rem;opacity:.85;text-align:center;min-height:2.6em}
+  .rotate{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+          background:#163a2e;color:#d4a53c;font-weight:700;text-align:center;padding:20px}
+  .rotate b{font-size:2.4rem;display:inline-block;animation:turn 1.6s ease-in-out infinite}
+  @keyframes turn{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
+  @media (orientation:landscape) and (max-height:520px){ .rotate{display:flex} }
 
   .panel{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
-         background:rgba(14,30,40,.82);padding:14px;text-align:center;gap:10px}
+         background:rgba(14,30,40,.82);padding:calc(var(--u)*7);text-align:center;gap:calc(var(--u)*4.5);overflow:auto}
   .panel.show{display:flex;animation:pop .2s steps(3) both}
   @keyframes pop{from{opacity:0}to{opacity:1}}
-  .panel h2{font-size:1rem;letter-spacing:.14em;text-transform:uppercase;color:#d4a53c}
-  .panel p{font-size:.78rem;line-height:1.5;opacity:.9}
-  .pick{touch-action:pan-y;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;max-height:68%;overflow:auto;padding:2px}
+  .panel h2{font-size:max(13px,calc(var(--u)*8));letter-spacing:.14em;text-transform:uppercase;color:#d4a53c}
+  .panel p{font-size:max(11px,calc(var(--u)*6));line-height:1.5;opacity:.9}
+  .pick{touch-action:pan-y;display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*3);width:100%;max-height:70%;overflow:auto;padding:2px;-webkit-overflow-scrolling:touch;flex:none}
   .pick button{background:#f6efe2;border:3px solid #2b1c1e;box-shadow:3px 3px 0 #2b1c1e;padding:4px 2px 3px;cursor:pointer;
-               font:700 .58rem ui-monospace,monospace;color:#1e1a17;display:flex;flex-direction:column;align-items:center;gap:2px}
+               font:700 max(9px,calc(var(--u)*4.6)) ui-monospace,monospace;min-height:44px;color:#1e1a17;display:flex;flex-direction:column;align-items:center;gap:2px}
   .pick button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #2b1c1e}
-  .pick img{height:44px;image-rendering:pixelated;image-rendering:crisp-edges}
+  .pick img{height:calc(var(--u)*22);image-rendering:pixelated;image-rendering:crisp-edges}
   .pick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  .btn{background:#d4a53c;color:#1e1a17;border:3px solid #2b1c1e;box-shadow:4px 4px 0 #2b1c1e;padding:9px 16px;
-       font:700 .85rem ui-monospace,monospace;cursor:pointer;text-decoration:none}
+  .btn{background:#d4a53c;color:#1e1a17;border:3px solid #2b1c1e;box-shadow:4px 4px 0 #2b1c1e;padding:max(9px,calc(var(--u)*4.5)) max(14px,calc(var(--u)*8));min-height:44px;
+       font:700 max(13px,calc(var(--u)*6.8)) ui-monospace,monospace;cursor:pointer;text-decoration:none}
   .btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #2b1c1e}
   .btn.ghost{background:#f6efe2}
-  .big{font-size:2.6rem;color:#f2d16b;line-height:1;text-shadow:3px 3px 0 #2b1c1e}
-  .legend{display:flex;gap:12px;justify-content:center;font-size:.72rem;flex-wrap:wrap}
+  .big{font-size:max(32px,calc(var(--u)*20));color:#f2d16b;line-height:1;text-shadow:3px 3px 0 #2b1c1e}
+  .legend{display:flex;gap:12px;justify-content:center;font-size:max(11px,calc(var(--u)*5.8));flex-wrap:wrap}
   .legend b{color:#f2d16b}
-  .rec{font-size:.75rem;color:#d4a53c}
+  .rec{font-size:max(11px,calc(var(--u)*6));color:#d4a53c}
   .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 </style>
 </head>
@@ -75,11 +84,12 @@
     </div>
   </div>
 </div>
-<div class="hint" id="hint">Trascina il dito (o usa ← →) per muoverti</div>
+<div class="rotate" id="rotate" aria-live="polite"><b>📱</b>Gira il telefono in verticale per giocare</div>
+<div class="hint" id="hint">Trascina il dito ovunque per muoverti</div>
 
 <script>
 (() => {
-const W = 216, H = 352, GROUND = 322, DURATION = 30;
+const W = 216, H = 352, GROUND = 322, DURATION = 60;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
@@ -233,7 +243,7 @@ const pick = document.getElementById('pick');
 const short = n => { const w = n.split(' '); return w.length > 1 ? w[0] + ' ' + w[1][0] + '.' : n; };
 PEOPLE.forEach(([id,name]) => {
   const b = document.createElement('button'); b.type='button';
-  b.innerHTML = `<img src="../stanza/sp/${id}.png" alt=""><span>${short(name)}</span>`;
+  b.innerHTML = `<img src="../stanza/sp/${id}.png" alt="" draggable="false"><span>${short(name)}</span>`;
   b.setAttribute('aria-label', 'Gioca con ' + name);
   b.addEventListener('click', () => { who = {id, name}; startMusic(); start(); });
   pick.appendChild(b);
@@ -245,7 +255,7 @@ function start(){
   pSel.classList.remove('show'); pEnd.classList.remove('show');
   score = 0; timeLeft = DURATION; items = []; parts = []; texts = []; caught = 0; coalHit = 0;
   px = W/2; pv = 0; targetX = null; spawnT = 0; countT = 3; state = 'count';
-  hint.textContent = 'Trascina il dito (o usa ← →) per muoverti';
+  hint.textContent = 'Trascina il dito ovunque per muoverti';
 }
 function end(){
   state = 'end';
@@ -255,9 +265,9 @@ function end(){
   const first = who.name.split(' ')[0];
   let msg;
   if(score <= 0) msg = `${first} ha raccolto solo carbone. Quest'anno niente regali.`;
-  else if(score < 15) msg = `${first} ci ha provato. Babbo Natale ha visto di meglio.`;
-  else if(score < 30) msg = `Bel bottino! ${first} non torna a casa a mani vuote.`;
-  else if(score < 45) msg = `${first} è l'elfo dell'anno! 🧝`;
+  else if(score < 30) msg = `${first} ci ha provato. Babbo Natale ha visto di meglio.`;
+  else if(score < 60) msg = `Bel bottino! ${first} non torna a casa a mani vuote.`;
+  else if(score < 90) msg = `${first} è l'elfo dell'anno! 🧝`;
   else msg = `${first} ha svuotato la slitta di Babbo Natale. Leggenda. 🎅`;
   document.getElementById('eLine').textContent = msg + ` (${caught} ${theme() ? theme().name : 'regali'}, ${coalHit} carboni)`;
   const eRec = document.getElementById('eRec');
@@ -273,9 +283,26 @@ document.getElementById('change').addEventListener('click', () => { pEnd.classLi
 /* ---------- input ---------- */
 function toX(ev){ const rc = cv.getBoundingClientRect(); return (ev.clientX - rc.left) * W / rc.width; }
 let dragging = false;
-cv.addEventListener('pointerdown', ev => { dragging = true; targetX = toX(ev); cv.setPointerCapture(ev.pointerId); });
-cv.addEventListener('pointermove', ev => { if(dragging) targetX = toX(ev); });
-['pointerup','pointercancel'].forEach(e => cv.addEventListener(e, () => { dragging = false; targetX = null; }));
+// drag anywhere on the screen: the player follows the finger's movement, so the finger never hides it
+let dragFx = 0, dragPx = 0;
+const stageEl = document.getElementById('stage');
+function dragStart(cx){ if(state !== 'play' && state !== 'count') return false; dragging = true; dragFx = toX({clientX:cx}); dragPx = px; targetX = px; return true; }
+function dragMove(cx){ if(!dragging) return; targetX = Math.max(10, Math.min(W-10, dragPx + (toX({clientX:cx}) - dragFx) * 1.15)); }
+function dragEnd(){ dragging = false; targetX = null; }
+if(window.PointerEvent){
+  stageEl.addEventListener('pointerdown', ev => { if(dragStart(ev.clientX)) { try{ stageEl.setPointerCapture(ev.pointerId); }catch(e){} ev.preventDefault(); } });
+  stageEl.addEventListener('pointermove', ev => dragMove(ev.clientX));
+  ['pointerup','pointercancel','lostpointercapture'].forEach(e => stageEl.addEventListener(e, dragEnd));
+} else {
+  stageEl.addEventListener('touchstart', ev => { if(dragStart(ev.touches[0].clientX)) ev.preventDefault(); }, {passive:false});
+  stageEl.addEventListener('touchmove', ev => { dragMove(ev.touches[0].clientX); ev.preventDefault(); }, {passive:false});
+  ['touchend','touchcancel'].forEach(e => stageEl.addEventListener(e, dragEnd));
+}
+// no page scrolling, bouncing, pinch-zoom or long-press menu while playing
+document.addEventListener('touchmove', ev => { if(!ev.target.closest('.pick, .panel')) ev.preventDefault(); }, {passive:false});
+['gesturestart','gesturechange','dblclick','contextmenu'].forEach(e => document.addEventListener(e, ev => ev.preventDefault()));
+// iOS can leave audio "interrupted" after a call or lock screen: wake it on the next touch
+document.addEventListener('pointerdown', () => { if(ac && ac.state !== 'running' && !document.hidden) ac.resume(); }, true);
 addEventListener('keydown', e => { if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ keys[e.key]=true; e.preventDefault(); } });
 addEventListener('keyup', e => { keys[e.key]=false; });
 
@@ -501,8 +528,11 @@ function hud(){
 
 /* ---------- loop ---------- */
 let last = performance.now(), T = 0;
+const rotMQ = matchMedia('(orientation:landscape) and (max-height:520px)');
 function frame(now){
-  const dt = Math.min(.05, (now-last)/1000); last = now; T += dt;
+  let dt = Math.min(.05, (now-last)/1000); last = now;
+  if(rotMQ.matches){ dt = 0; dragEnd(); }
+  T += dt;
 
   // update
   if(state === 'count'){ countT -= dt; if(countT <= 0){ state = 'play'; } }
@@ -575,12 +605,16 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 
 /* ---------- sizing ---------- */
 const stage = document.getElementById('stage');
+const wrapEl = document.getElementById('wrap');
 function fit(){
-  const sw = stage.clientWidth - 24, sh = stage.clientHeight - 24;
-  let s = Math.min(sw/W, sh/H); if(s >= 2) s = Math.floor(s);
+  const sw = stage.clientWidth - 20, sh = stage.clientHeight - 20;
+  let s = Math.max(.5, Math.min(sw/W, sh/H)); if(s >= 2) s = Math.floor(s);
   cv.style.width = Math.round(W*s) + 'px'; cv.style.height = Math.round(H*s) + 'px';
+  wrapEl.style.setProperty('--u', s + 'px');
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250));
+if(window.visualViewport) visualViewport.addEventListener('resize', fit);
+addEventListener('pageshow', fit); fit();
 })();
 </script>
 </body>
